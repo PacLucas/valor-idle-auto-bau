@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Valor Idle - Abertura de Baús",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Exibe um painel lateral no Valor Idle para automatizar a abertura de baús.",
   "action": {
     "default_title": "Abertura de baús",

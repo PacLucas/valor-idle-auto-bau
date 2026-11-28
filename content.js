@@ -211,6 +211,19 @@
         border-color: #b78a3d;
       }
 
+      .open-all {
+        grid-column: 1 / -1;
+        border: 1px solid #a8752a;
+        background: linear-gradient(#4a3516, #261b0d);
+        box-shadow: inset 0 0 0 1px #171008, 0 2px #04050a;
+        color: #f5d176;
+      }
+
+      .open-all:hover:not(:disabled) {
+        background: linear-gradient(#62461d, #342410);
+        border-color: #d0a04a;
+      }
+
       .action:disabled {
         opacity: 0.42;
         cursor: not-allowed;
@@ -250,8 +263,9 @@
         </label>
 
         <div class="actions">
-          <button class="action start" id="start" type="button">Iniciar</button>
-          <button class="action stop" id="stop" type="button" disabled>Parar</button>
+          <button class="action start" id="start" type="button" title="Abre todos os baús do tipo atual">Iniciar</button>
+          <button class="action stop" id="stop" type="button" title="Interrompe a automação" disabled>Parar</button>
+          <button class="action open-all" id="start-all" type="button" title="Abre todos os tipos de baús disponíveis, um por vez">Abrir todos</button>
         </div>
 
         <p class="status" id="status" role="status" aria-live="polite">Parado</p>
@@ -267,6 +281,7 @@
     remaining: shadow.getElementById("remaining"),
     delay: shadow.getElementById("delay"),
     start: shadow.getElementById("start"),
+    startAll: shadow.getElementById("start-all"),
     stop: shadow.getElementById("stop"),
     status: shadow.getElementById("status")
   };
@@ -293,6 +308,38 @@
         !button.disabled &&
         button.getAttribute("aria-disabled") !== "true";
     });
+  }
+
+  function findChestPageButton(key) {
+    return [...document.querySelectorAll('.chest-card button[data-act="openChest"][data-k]')].find((button) => {
+      if (button.dataset.k !== key) {
+        return false;
+      }
+
+      const style = getComputedStyle(button);
+      return button.getClientRects().length > 0 &&
+        style.visibility !== "hidden" &&
+        style.display !== "none" &&
+        !button.disabled &&
+        button.getAttribute("aria-disabled") !== "true";
+    });
+  }
+
+  function getAvailableChestKeys() {
+    const keys = [...document.querySelectorAll('.chest-card button[data-act="openChest"][data-k]')]
+      .filter((button) => !button.disabled && button.getClientRects().length > 0)
+      .map((button) => button.dataset.k);
+    return [...new Set(keys)];
+  }
+
+  function getChestLabel(key) {
+    const names = {
+      branco: "Baú Branco",
+      azul: "Baú Azul",
+      dourado: "Baú Dourado",
+      vermelho: "Baú Vermelho"
+    };
+    return names[key] || "baú";
   }
 
   function getChest() {
@@ -353,6 +400,89 @@
     return false;
   }
 
+  async function waitForChestModalClosed(run) {
+    const deadline = Date.now() + BUTTON_TIMEOUT_MS;
+
+    while (isActive(run) && Date.now() < deadline) {
+      const modal = document.getElementById("cxg");
+      if (!modal || modal.getClientRects().length === 0) {
+        return true;
+      }
+      await sleep(POLL_INTERVAL_MS);
+    }
+
+    return false;
+  }
+
+  async function waitForModalOpenButton(run, expectedKey) {
+    const deadline = Date.now() + BUTTON_TIMEOUT_MS;
+
+    while (isActive(run) && Date.now() < deadline) {
+      if (isChestRunComplete()) {
+        return { status: "complete" };
+      }
+
+      const button = findOpenButton();
+      if (button && (!expectedKey || button.dataset.k === expectedKey)) {
+        return { status: "ready", button };
+      }
+      await sleep(SKIP_POLL_INTERVAL_MS);
+    }
+
+    return { status: "timeout" };
+  }
+
+  function updateRunStatus(run) {
+    const clicks = `${run.clicks} ${run.clicks === 1 ? "clique" : "cliques"}`;
+    state.status = run.mode === "all"
+      ? `${getChestLabel(run.currentKey)} (${run.typeIndex}/${run.totalTypes}) · ${clicks}`
+      : `Executando · ${clicks}`;
+  }
+
+  async function openNextChestType(run) {
+    if (!await waitForChestModalClosed(run)) {
+      return { status: "error", message: "O modal anterior não foi fechado." };
+    }
+
+    while (isActive(run) && run.queue.length > 0) {
+      const key = run.queue.shift();
+      const button = findChestPageButton(key);
+      if (!button) {
+        continue;
+      }
+
+      run.typeIndex += 1;
+      run.currentKey = key;
+      state.status = `Abrindo ${getChestLabel(key)} (${run.typeIndex}/${run.totalTypes})...`;
+      render();
+
+      const previousChest = getChest();
+      button.click();
+      const [result] = await Promise.all([
+        waitForModalOpenButton(run, key),
+        skipOpeningAnimation(run, previousChest)
+      ]);
+
+      if (result.status === "ready") {
+        return result;
+      }
+
+      if (result.status === "complete") {
+        closeChestModal();
+        return openNextChestType(run);
+      }
+
+      return { status: "error", message: `Não foi possível abrir ${getChestLabel(key)}.` };
+    }
+
+    return { status: "complete" };
+  }
+
+  async function completeChestType(run) {
+    closeChestModal();
+    return run.mode === "all" ? openNextChestType(run) : { status: "complete" };
+  }
+
   function getRemaining(button) {
     const match = normalizeText(button).match(/\((\d[\d.,]*)\)/);
     if (!match) {
@@ -384,6 +514,7 @@
     elements.remaining.textContent = state.remaining ?? "—";
     elements.status.textContent = state.status;
     elements.start.disabled = activeRun !== null;
+    elements.startAll.disabled = activeRun !== null;
     elements.stop.disabled = activeRun === null;
   }
 
@@ -448,26 +579,64 @@
     return { status: "timeout" };
   }
 
-  async function automationLoop(run) {
+  async function automationLoop(run, initialButton = null) {
     let previousButton = null;
     let previousCount = null;
     let clickedAt = 0;
+    let nextButton = initialButton;
 
     try {
+      if (run.mode === "all" && !nextButton) {
+        const initial = await openNextChestType(run);
+        if (!isActive(run)) {
+          return;
+        }
+        if (initial.status === "ready") {
+          nextButton = initial.button;
+        } else {
+          state.remaining = initial.status === "complete" ? 0 : state.remaining;
+          state.status = initial.status === "complete" ? "Concluído" : initial.message;
+          return;
+        }
+      }
+
       while (isActive(run)) {
         if (run.clicks >= MAX_CLICKS_PER_RUN) {
           throw new Error(`Limite de segurança de ${MAX_CLICKS_PER_RUN} cliques atingido.`);
         }
 
-        const result = await waitForNextButton(run, previousButton, previousCount, clickedAt);
+        let result;
+        if (nextButton) {
+          result = { status: "ready", button: nextButton };
+          nextButton = null;
+        } else {
+          result = await waitForNextButton(run, previousButton, previousCount, clickedAt);
+        }
+
         if (!isActive(run)) {
           break;
         }
 
-        if (result.status === "complete") {
-          state.remaining = 0;
-          state.status = "Concluído";
-          closeChestModal();
+        const currentCount = result.status === "ready" ? getRemaining(result.button) : null;
+        if (currentCount !== null) {
+          state.remaining = currentCount;
+        }
+
+        if (result.status === "complete" || currentCount === 0) {
+          const completion = await completeChestType(run);
+          if (!isActive(run)) {
+            break;
+          }
+          if (completion.status === "ready") {
+            nextButton = completion.button;
+            previousButton = null;
+            previousCount = null;
+            clickedAt = 0;
+            continue;
+          }
+
+          state.remaining = completion.status === "complete" ? 0 : state.remaining;
+          state.status = completion.status === "complete" ? "Concluído" : completion.message;
           break;
         }
 
@@ -483,17 +652,6 @@
         }
 
         const button = result.button;
-        const currentCount = getRemaining(button);
-        if (currentCount !== null) {
-          state.remaining = currentCount;
-        }
-
-        if (currentCount === 0) {
-          state.status = "Concluído";
-          closeChestModal();
-          break;
-        }
-
         const chestBeforeOpening = getChest();
         button.click();
         run.clicks += 1;
@@ -505,7 +663,7 @@
           state.remaining = Math.max(0, currentCount - 1);
         }
 
-        state.status = `Executando · ${run.clicks} ${run.clicks === 1 ? "clique" : "cliques"}`;
+        updateRunStatus(run);
         render();
         await Promise.all([
           skipOpeningAnimation(run, chestBeforeOpening),
@@ -524,23 +682,56 @@
     }
   }
 
-  function startAutomation() {
+  function startAutomation(mode = "single") {
     if (activeRun) {
       return;
     }
 
     const button = findOpenButton();
-    if (!button) {
-      state.status = "Abra a janela de um baú antes de iniciar.";
+    if (mode === "single") {
+      if (!button) {
+        state.status = "Abra a janela de um baú antes de iniciar.";
+        render();
+        return;
+      }
+
+      state.remaining = getRemaining(button) ?? state.remaining;
+      state.status = "Executando";
+      activeRun = {
+        cancelled: false,
+        clicks: 0,
+        mode,
+        currentKey: button.dataset.k,
+        queue: [],
+        typeIndex: 1,
+        totalTypes: 1
+      };
+      render();
+      void automationLoop(activeRun, button);
+      return;
+    }
+
+    const availableKeys = getAvailableChestKeys();
+    if (!button && availableKeys.length === 0) {
+      state.status = "Nenhum baú disponível.";
       render();
       return;
     }
 
-    state.remaining = getRemaining(button) ?? state.remaining;
-    state.status = "Executando";
-    activeRun = { cancelled: false, clicks: 0 };
+    const currentKey = button?.dataset.k || null;
+    const queue = button ? availableKeys.filter((key) => key !== currentKey) : availableKeys;
+    state.status = button ? "Executando" : "Preparando abertura...";
+    activeRun = {
+      cancelled: false,
+      clicks: 0,
+      mode: "all",
+      currentKey,
+      queue,
+      typeIndex: button ? 1 : 0,
+      totalTypes: queue.length + (button ? 1 : 0)
+    };
     render();
-    void automationLoop(activeRun);
+    void automationLoop(activeRun, button || null);
   }
 
   function stopAutomation() {
@@ -661,7 +852,8 @@
     }
   }
 
-  elements.start.addEventListener("click", startAutomation);
+  elements.start.addEventListener("click", () => startAutomation("single"));
+  elements.startAll.addEventListener("click", () => startAutomation("all"));
   elements.stop.addEventListener("click", stopAutomation);
   elements.delay.addEventListener("change", saveDelay);
   elements.header.addEventListener("pointerdown", startDragging);
