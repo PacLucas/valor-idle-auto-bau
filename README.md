@@ -2,6 +2,8 @@
 
 Extensão não oficial que automatiza a abertura de baús no [Valor Idle](https://valoridle.com.br/) por meio de um painel integrado ao jogo.
 
+![Capa da extensão Abertura de Baús para Valor Idle](docs/images/capa.png)
+
 ## Recursos
 
 - Abertura automática de baús com opção de iniciar e parar.
@@ -10,6 +12,8 @@ Extensão não oficial que automatiza a abertura de baús no [Valor Idle](https:
 - Parada automática e fechamento do modal quando os baús terminam.
 - Painel compacto, móvel e recolhível.
 - Preferências e posição do painel salvas entre sessões.
+
+![Painel da extensão ao lado do modal de baú](docs/images/painel.png)
 
 ## Instalação
 
