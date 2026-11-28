@@ -30,7 +30,7 @@ Extensão não oficial que automatiza a abertura de baús no [Valor Idle](https:
 1. Abra a área de baús no jogo e defina o intervalo desejado em milissegundos. O padrão é `500 ms`.
 2. Escolha um modo:
    - **Iniciar:** com a janela de um baú aberta, abre todos os baús daquele tipo.
-   - **Abrir todos:** abre cada tipo disponível, fecha o modal e avança para o próximo automaticamente.
+   - **Abrir todos:** entra na aba **Baús** se necessário, abre cada tipo disponível, fecha o modal e avança para o próximo automaticamente.
 3. Use **Parar** para interromper a automação sem fechar o modal.
 
 Você pode arrastar o painel pelo cabeçalho e usar o botão `−` para recolhê-lo. Mantenha a aba do jogo aberta durante a automação.

@@ -332,6 +332,40 @@
     return [...new Set(keys)];
   }
 
+  function isChestPage() {
+    return document.querySelector(".chest-card") !== null;
+  }
+
+  function findChestsTabButton() {
+    const candidates = [...document.querySelectorAll('button[data-act="tab"][data-tab="baus"], nav button, .bottomnav button')];
+    return candidates.find((button) => {
+      const matchesTab = (button.dataset.act === "tab" && button.dataset.tab === "baus") ||
+        /^Baús(?:\s*\d+)?$/i.test(normalizeText(button));
+      if (!matchesTab) {
+        return false;
+      }
+
+      const style = getComputedStyle(button);
+      return button.getClientRects().length > 0 &&
+        style.visibility !== "hidden" &&
+        style.display !== "none" &&
+        !button.disabled;
+    });
+  }
+
+  async function waitForChestPage(run) {
+    const deadline = Date.now() + BUTTON_TIMEOUT_MS;
+
+    while (isActive(run) && Date.now() < deadline) {
+      if (isChestPage()) {
+        return true;
+      }
+      await sleep(POLL_INTERVAL_MS);
+    }
+
+    return false;
+  }
+
   function getChestLabel(key) {
     const names = {
       branco: "Baú Branco",
@@ -682,6 +716,35 @@
     }
   }
 
+  async function startAllFromChestTab(run, tabButton) {
+    tabButton.click();
+    const loaded = await waitForChestPage(run);
+    if (!isActive(run)) {
+      return;
+    }
+
+    if (!loaded) {
+      state.status = "Não foi possível abrir a área de baús.";
+      activeRun = null;
+      render();
+      return;
+    }
+
+    const availableKeys = getAvailableChestKeys();
+    if (availableKeys.length === 0) {
+      state.status = "Nenhum baú disponível.";
+      activeRun = null;
+      render();
+      return;
+    }
+
+    run.queue = availableKeys;
+    run.totalTypes = availableKeys.length;
+    state.status = "Preparando abertura...";
+    render();
+    void automationLoop(run);
+  }
+
   function startAutomation(mode = "single") {
     if (activeRun) {
       return;
@@ -708,6 +771,30 @@
       };
       render();
       void automationLoop(activeRun, button);
+      return;
+    }
+
+    if (!button && !isChestPage()) {
+      const tabButton = findChestsTabButton();
+      if (!tabButton) {
+        state.status = "Aba de baús não encontrada.";
+        render();
+        return;
+      }
+
+      state.remaining = null;
+      state.status = "Abrindo área de baús...";
+      activeRun = {
+        cancelled: false,
+        clicks: 0,
+        mode: "all",
+        currentKey: null,
+        queue: [],
+        typeIndex: 0,
+        totalTypes: 0
+      };
+      render();
+      void startAllFromChestTab(activeRun, tabButton);
       return;
     }
 
