@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Valor Idle - Abertura de Baús",
+  "version": "1.4.1",
+  "description": "Exibe um painel lateral no Valor Idle para automatizar a abertura de baús.",
+  "action": {
+    "default_title": "Abertura de baús",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://valoridle.com/*",
+        "https://*.valoridle.com/*",
+        "https://valoridle.com.br/*",
+        "https://*.valoridle.com.br/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
