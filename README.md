@@ -1,52 +1,46 @@
-# Valor Idle - Abertura de Baús
+# Abertura de Baús para Valor Idle
 
-Extensão local para navegadores Chromium que adiciona um painel ao Valor Idle para automatizar a abertura de baús. Usa Manifest V3, não possui dependências e não precisa de build.
+Extensão não oficial que automatiza a abertura de baús no [Valor Idle](https://valoridle.com.br/) por meio de um painel integrado ao jogo.
 
 ## Recursos
 
-- Painel compacto com o visual do jogo.
-- Início e parada manual da automação.
-- Intervalo mínimo configurável entre aberturas.
-- Clique automático no baú para pular a animação.
-- Detecção do fim dos baús e fechamento automático do modal.
-- Painel móvel e recolhível.
-- Intervalo e posição do painel salvos localmente.
-- Execução somente nas páginas HTTPS do Valor Idle.
+- Abertura automática de baús com opção de iniciar e parar.
+- Animações puladas para agilizar o processo.
+- Intervalo configurável entre aberturas.
+- Parada automática e fechamento do modal quando os baús terminam.
+- Painel compacto, móvel e recolhível.
+- Preferências e posição do painel salvas entre sessões.
 
 ## Instalação
 
-1. Extraia os arquivos, caso estejam em um ZIP.
-2. Abra `chrome://extensions` no Chrome. No Edge, use `edge://extensions`.
-3. Ative **Modo do desenvolvedor**.
+1. Baixe este repositório em **Code → Download ZIP** e extraia os arquivos.
+2. Abra `chrome://extensions` no Chrome ou `edge://extensions` no Edge.
+3. Ative o **Modo do desenvolvedor**.
 4. Clique em **Carregar sem compactação**.
-5. Selecione a pasta `valor-idle-auto-bau`, que contém o arquivo `manifest.json`.
+5. Selecione a pasta extraída que contém o arquivo `manifest.json`.
 6. Abra ou recarregue a página do Valor Idle.
 
-O painel aparece automaticamente em `valoridle.com`, `valoridle.com.br` e seus subdomínios. Não é necessário clicar no ícone da extensão.
-
-## Uso
+## Como usar
 
 1. Abra a janela de um baú no jogo.
-2. Defina o intervalo mínimo entre aberturas em milissegundos. O valor `500` é o padrão; valores menores dependem da resposta do servidor.
+2. Defina o intervalo desejado em milissegundos. O padrão é `500 ms`.
 3. Clique em **Iniciar**.
-4. Use **Parar** para interromper sem fechar o modal.
-5. Arraste o cabeçalho para mover o painel ou use `−` para recolhê-lo.
+4. Use **Parar** para interromper a automação sem fechar o modal.
 
-Quando os baús terminam, a automação para e fecha o modal usando o botão **Fechar**. Também existem limites de segurança: 15 segundos de espera pelo próximo botão e 2.000 aberturas por execução.
-
-Recarregar a página interrompe a automação. Para melhor desempenho, mantenha a aba visível, já que o navegador pode reduzir a velocidade de temporizadores em abas ocultas.
+Você pode arrastar o painel pelo cabeçalho e usar o botão `−` para recolhê-lo. Mantenha a aba do jogo aberta durante a automação.
 
 ## Atualização
 
-Para atualizar uma instalação existente, substitua os arquivos da pasta, abra a página de extensões, clique em **Recarregar** na extensão e atualize a página do jogo.
+Substitua os arquivos da instalação pela nova versão, clique em **Recarregar** na página de extensões do navegador e atualize a página do jogo.
 
-## Privacidade e segurança
+## Privacidade
 
-- `storage` é a única permissão de API listada em `permissions`, usada para salvar o intervalo e a posição do painel. O acesso às páginas é limitado aos domínios HTTPS do Valor Idle declarados no manifest.
-- Nenhum dado pessoal, inventário ou informação de conta é coletado ou transmitido.
-- A extensão não faz requisições próprias a servidores e não carrega código remoto.
-- Toda a automação está em `content.js` e utiliza os mesmos botões disponíveis na interface do jogo.
+A extensão não coleta nem transmite dados pessoais, informações da conta ou do inventário. As preferências são armazenadas apenas no navegador.
 
-## Compatibilidade
+## Contribuição
 
-A automação depende da estrutura atual da interface do Valor Idle. Atualizações no site podem exigir ajustes nos seletores de `content.js`.
+Sugestões e melhorias são bem-vindas. Abra uma [issue](https://github.com/PacLucas/valor-idle-auto-bau/issues) ou envie um pull request.
+
+## Licença
+
+Distribuído sob a [licença MIT](LICENSE).
